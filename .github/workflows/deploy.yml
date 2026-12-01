@@ -1,23 +1,35 @@
-name: Deploy Static HTML Site to GitHub Pages
+name: Deploy Portfolio to S3
 
 on:
   push:
     branches:
-      - master  # or 'master' if you're using that
-
-permissions:
-  contents: write
+      - main
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: .  # Change this if your HTML is inside a subfolder like 'public'
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Sync to S3
+        run: |
+          aws s3 sync . s3://saranyam-portfolio \
+            --exclude ".git/*" \
+            --exclude ".github/*" \
+            --exclude ".history/*" \
+            --exclude "Portfolio_vercel/*" \
+            --delete
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --paths "/*"
